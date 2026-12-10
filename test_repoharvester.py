@@ -238,14 +238,18 @@ def test_interrupted_write_keeps_previous_output(tmp_path: Path, monkeypatch):
 
 def test_env_files_are_skipped_outside_git(tmp_path: Path):
     src = tmp_path / 'proj'
-    src.mkdir()
+    upper = src / 'upper'  # separate folder: .env and .ENV collide on case-insensitive filesystems
+    upper.mkdir(parents=True)
     names = ('.env', '.env.local', '.env.production', 'prod.env', '.DS_Store', '.env.example', '.env.dist',
-             '.envrc', '.ENV', '.Env.Local', 'a.py')
+             '.envrc', '.envrc.local', 'a.py')
     for name in names:
         (src / name).write_text('SECRET=fake\n')
+    for name in ('.ENV', '.Env.Local'):
+        (upper / name).write_text('SECRET=fake\n')
 
     assert [p.name for p in collect_files(src)] == ['.env.dist', '.env.example', 'a.py']
     text = harvest_text(str(src)).text
     assert '### .env\n' not in text and '### .env.local' not in text and '### prod.env' not in text
     opted_out = HarvestOptions(skip_groups=frozenset(ALL_GROUPS) - {'secrets'})
-    assert {'.env.local', 'prod.env', '.envrc', '.ENV'} <= {p.name for p in collect_files(src, opted_out)}
+    assert {'.env.local', 'prod.env', '.envrc', '.envrc.local', '.ENV'} <= {
+        p.name for p in collect_files(src, opted_out)}
