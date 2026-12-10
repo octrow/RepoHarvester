@@ -22,7 +22,7 @@ LOW (детали в [плане](docs/plans/2026-11-05-logic-map-fixes.md)):
 - [ ] #3 `skipped_files.txt` и `<name>_all_files.txt` перезаписываются при двух репо в один `output/`
 - [ ] #4 WARNING о размере выводится до применения globs и git-ignore
 - [ ] #5 GUI Cancel не работает для локальной папки и после клона
-- [ ] #6 нет `--` перед `repo` в `git clone`
+- [x] #6 нет `--` перед `repo` в `git clone` (✅ 2026-12-11: `--` добавлен, тест `test_repo_starting_with_dash_is_not_a_git_option`)
 - [ ] #10 старые `*_all_files.txt` попадают во вход при `-o -` или другом `-o`
 - [ ] #11 `start_new_session=True` лишает git терминала: нет запроса пароля в CLI (не подтверждено)
 - [ ] #12 Ctrl+C или закрытие GUI не останавливает git

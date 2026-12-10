@@ -253,3 +253,10 @@ def test_env_files_are_skipped_outside_git(tmp_path: Path):
     opted_out = HarvestOptions(skip_groups=frozenset(ALL_GROUPS) - {'secrets'})
     assert {'.env.local', 'prod.env', '.envrc', '.envrc.local', '.ENV'} <= {
         p.name for p in collect_files(src, opted_out)}
+
+
+def test_repo_starting_with_dash_is_not_a_git_option(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(CloneError):
+        harvest(f'--upload-pack=touch {tmp_path}/pwned', HarvestOptions(tmp_path / 'out'))
+    assert not (tmp_path / 'pwned').exists()

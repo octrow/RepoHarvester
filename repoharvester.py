@@ -269,7 +269,7 @@ def _kill_tree(proc: subprocess.Popen) -> None:
 
 def _clone(repo: str, dest: Path, cancel: threading.Event | None) -> None:
     log.info("Cloning %s", repo)
-    cmd = ['git', 'clone', '--depth', '1', '--quiet', repo, str(dest)]
+    cmd = ['git', 'clone', '--depth', '1', '--quiet', '--', repo, str(dest)]
     deadline = time.monotonic() + CLONE_TIMEOUT_S
     with subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True, start_new_session=True) as proc:
         while True:
