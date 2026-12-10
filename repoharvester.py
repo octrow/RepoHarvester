@@ -49,7 +49,7 @@ FILENAME_GROUPS = {
     'package_locks': {'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'Gemfile.lock',
                       'poetry.lock', 'uv.lock', 'Cargo.lock', 'composer.lock'},
     'system': {'.DS_Store'},
-    'secrets': {'.env'},  # also .env.* except templates, see collect_files
+    'secrets': {'.env', '.envrc'},  # also .env.* except templates, any case, see collect_files
 }
 # Matched against directory names; contents are never walked.
 FOLDER_GROUPS = {
@@ -58,7 +58,7 @@ FOLDER_GROUPS = {
     'cache_files': {'__pycache__', '.mypy_cache', '.pytest_cache', '.ruff_cache'},
 }
 ALWAYS_SKIPPED_FOLDERS = {'.git', '.github'}
-ENV_TEMPLATES = ('.example', '.sample', '.template')
+ENV_TEMPLATES = ('.example', '.sample', '.template', '.dist')
 ALL_GROUPS = sorted(EXTENSION_GROUPS.keys() | FILENAME_GROUPS.keys() | FOLDER_GROUPS.keys())
 
 # Each pattern: group 1 = a string literal (kept), group 2 = a comment (removed).
@@ -156,7 +156,9 @@ def collect_files(root: Path, options: HarvestOptions = DEFAULT_OPTIONS) -> list
         for name in sorted(filenames):
             path = dirpath / name
             ext = path.suffix.lstrip('.').lower()
-            dotenv = '.env' in skip_names and name.startswith('.env.') and not name.endswith(ENV_TEMPLATES)
+            low = name.lower()
+            dotenv = 'secrets' in groups and (low in {'.env', '.envrc'}
+                                              or (low.startswith('.env.') and not low.endswith(ENV_TEMPLATES)))
             if name in skip_names or dotenv or ext in skip_ext or path.is_symlink():
                 continue
             if _within_size(path, root, options.max_size_kb):

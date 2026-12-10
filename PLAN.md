@@ -9,6 +9,7 @@
 HIGH-находок нет.
 
 MEDIUM:
+- [ ] Другие секретные файлы без расширения всё ещё попадают в вывод: `id_rsa`, `.npmrc`, `.netrc`, `.pypirc`, `.pgpass` (проверка имён в `repoharvester.py:160`, группа `secrets`; `.env*` закрыт в #1)
 - [x] ✅ 2026-12-10 #1 Dotfile (`.env`, `.DS_Store`) не матчится по `Path.suffix`; `.env` из не-git папки попадает в вывод с секретами ([план #1](docs/plans/2026-11-05-logic-map-fixes.md))
 - [ ] #8 `_remove_python_comments` сдвигает строки из-за `splitlines()` (`\x0c` и т.п.): код уезжает в комментарий ([план #8](docs/plans/2026-11-05-logic-map-fixes.md))
 - [ ] #9 `_drop_git_ignored` молча теряет файлы вложенного репо/сабмодуля (вопрос владельцу; минимум лог) ([план #9](docs/plans/2026-11-05-logic-map-fixes.md))

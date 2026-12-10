@@ -38,7 +38,7 @@ The split is by file kind (what is skipped, how comments are stripped). It is de
 
 | Kind | Switched on by | Steps it changes | What changes |
 |---|---|---|---|
-| Skip group (18 names, `ALL_GROUPS`) | `HarvestOptions.skip_groups`; default = all groups skipped; `--no-skip` / GUI checkbox removes one | 4 | extension (`EXTENSION_GROUPS`), exact file name (`FILENAME_GROUPS`) or folder name (`FOLDER_GROUPS`) is dropped; `cache_files` is both an extension and a folder group, so one flag unskips both |
+| Skip group (19 names, `ALL_GROUPS`) | `HarvestOptions.skip_groups`; default = all groups skipped; `--no-skip` / GUI checkbox removes one | 4 | extension (`EXTENSION_GROUPS`), exact file name (`FILENAME_GROUPS`) or folder name (`FOLDER_GROUPS`) is dropped; `cache_files` spans an extension and a folder table, `secrets` and `system` an extension and a file-name table; one flag unskips all of a group's tables |
 | Comment language | lowercased extension in `COMMENT_PATTERNS` (js, css, php, py, lua, shell-like, sql, html/xml/vue ...) | 6 | which regex strips comments; unknown extension: content unchanged |
 | Python comments | extension `py` | 6 | tokenizer, exact; falls back to the regex if the file does not tokenize |
 

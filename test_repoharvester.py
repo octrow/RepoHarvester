@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from repoharvester import (
+    ALL_GROUPS,
     CloneError,
     HarvestCancelled,
     HarvestOptions,
@@ -238,9 +239,13 @@ def test_interrupted_write_keeps_previous_output(tmp_path: Path, monkeypatch):
 def test_env_files_are_skipped_outside_git(tmp_path: Path):
     src = tmp_path / 'proj'
     src.mkdir()
-    for name in ('.env', '.env.local', '.env.production', 'prod.env', '.DS_Store', '.env.example', 'a.py'):
+    names = ('.env', '.env.local', '.env.production', 'prod.env', '.DS_Store', '.env.example', '.env.dist',
+             '.envrc', '.ENV', '.Env.Local', 'a.py')
+    for name in names:
         (src / name).write_text('SECRET=fake\n')
 
-    assert [p.name for p in collect_files(src)] == ['.env.example', 'a.py']
+    assert [p.name for p in collect_files(src)] == ['.env.dist', '.env.example', 'a.py']
     text = harvest_text(str(src)).text
     assert '### .env\n' not in text and '### .env.local' not in text and '### prod.env' not in text
+    opted_out = HarvestOptions(skip_groups=frozenset(ALL_GROUPS) - {'secrets'})
+    assert {'.env.local', 'prod.env', '.envrc', '.ENV'} <= {p.name for p in collect_files(src, opted_out)}
