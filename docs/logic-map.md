@@ -45,7 +45,7 @@ The split is by file kind (what is skipped, how comments are stripped). It is de
 Examples:
 - `logo.png` → group `media` → dropped in step 4 unless `--no-skip media`.
 - `a.py` with `-r` → comments removed by the tokenizer; a shebang on line 1 is kept.
-- `Makefile`, `.env` (suffix is empty) → no extension group matches → kept (see #1).
+- `Makefile` (suffix is empty) → no group matches → kept. `.env`, `.env.local`, `prod.env` → group `secrets` → dropped (templates `.env.example`, `.env.sample`, `.env.template` are kept; #1 fixed).
 
 Module: `repoharvester`
 
@@ -106,9 +106,9 @@ Decides: which files survive the static rules.
 In: `root`, options. Out: sorted `list[Path]`.
 Branches (per directory, sorted):
 - directory name in `.git`, `.github`, `--exclude` names or an active folder group (`venv`, `.venv`, `env`, `node_modules`, caches) → not entered, at any depth;
-- file name in an active filename group (lock files), lowercased extension in an active extension group, or a symlink → dropped;
+- file name in an active filename group (lock files, `.DS_Store`, `.env`; `.env.*` except templates), lowercased extension in an active extension group, or a symlink → dropped;
 - size over `max_size_kb` → dropped with a WARNING; over 500 KB → INFO "Large file".
-Extension is `Path.suffix`, so `.DS_Store` and `.env` have an empty extension (#1).
+Extension is `Path.suffix`, so dotfiles have an empty extension; they are matched by name instead (#1).
 `Path.walk` does not follow links and lists a symlinked folder as a file, so it is dropped as a symlink. File-name groups match case-sensitively.
 Fails: a file that vanishes during the walk raises `OSError` from `stat` and stops the run; an unreadable folder is skipped silently (`Path.walk` ignores `scandir` errors).
 Module: `repoharvester`
@@ -175,7 +175,6 @@ Module: `repoharvester_gui`
 ## Known gaps
 
 Details and fixes are in the plan (number in brackets).
-- Dotfiles without a suffix (`.env`, `.DS_Store`) match no extension group; a `.env` in a non-git local folder is harvested (#1).
 - Missing `git` binary crashes with a traceback in the CLI (#2).
 - A `repo` argument starting with `-` is parsed by `git clone` as an option (#6).
 - `-r` on a Python file with a form feed or ` ` can merge code into a comment (#8).

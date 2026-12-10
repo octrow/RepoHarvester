@@ -9,7 +9,7 @@
 HIGH-находок нет.
 
 MEDIUM:
-- [ ] #1 Dotfile (`.env`, `.DS_Store`) не матчится по `Path.suffix`; `.env` из не-git папки попадает в вывод с секретами ([план #1](docs/plans/2026-11-05-logic-map-fixes.md))
+- [x] ✅ 2026-12-10 #1 Dotfile (`.env`, `.DS_Store`) не матчится по `Path.suffix`; `.env` из не-git папки попадает в вывод с секретами ([план #1](docs/plans/2026-11-05-logic-map-fixes.md))
 - [ ] #8 `_remove_python_comments` сдвигает строки из-за `splitlines()` (`\x0c` и т.п.): код уезжает в комментарий ([план #8](docs/plans/2026-11-05-logic-map-fixes.md))
 - [ ] #9 `_drop_git_ignored` молча теряет файлы вложенного репо/сабмодуля (вопрос владельцу; минимум лог) ([план #9](docs/plans/2026-11-05-logic-map-fixes.md))
 - [x] ✅ 2026-11-05 Вывод пишется через temp-файл + `os.replace` (`_write_atomic`), тест `test_interrupted_write_keeps_previous_output`; не закоммичено

@@ -233,3 +233,14 @@ def test_interrupted_write_keeps_previous_output(tmp_path: Path, monkeypatch):
         harvest(str(src), HarvestOptions(out))
     assert out_file.read_text() == good
     assert [p.name for p in out.iterdir() if p.suffix == '.tmp'] == []
+
+
+def test_env_files_are_skipped_outside_git(tmp_path: Path):
+    src = tmp_path / 'proj'
+    src.mkdir()
+    for name in ('.env', '.env.local', '.env.production', 'prod.env', '.DS_Store', '.env.example', 'a.py'):
+        (src / name).write_text('SECRET=fake\n')
+
+    assert [p.name for p in collect_files(src)] == ['.env.example', 'a.py']
+    text = harvest_text(str(src)).text
+    assert '### .env\n' not in text and '### .env.local' not in text and '### prod.env' not in text
