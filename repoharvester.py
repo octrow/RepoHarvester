@@ -73,7 +73,7 @@ COMMENT_PATTERNS = {
     **dict.fromkeys(['js', 'jsx', 'ts', 'tsx', 'java', 'c', 'h', 'cpp', 'hpp', 'cs',
                      'go', 'swift', 'kt', 'rs'], _C),
     **dict.fromkeys(['css', 'scss'], _CSS),
-    'php': rf'({_STR})|(//.*|/\*[\s\S]*?\*/|#.*)',
+    'php': rf'({_STR})|(//.*|/\*[\s\S]*?\*/|#(?!\[).*)',  # '#[' is a PHP 8 attribute
     'py': _PY,
     'lua': _LUA,
     **dict.fromkeys(['rb', 'pl', 'r', 'sh', 'bash', 'zsh', 'yaml', 'yml', 'toml'], _HASH),

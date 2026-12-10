@@ -64,6 +64,11 @@ def test_remove_comments_edge_cases():
     assert remove_comments('s = [[ a -- b ]] -- c\n--[==[ long\n]==]x', 'lua') == 's = [[ a -- b ]] \nx'
 
 
+def test_php_attribute_is_kept():
+    assert remove_comments("#[Route('/x')]\nfunction a() {} # c\n", 'php') == "#[Route('/x')]\nfunction a() {} \n"
+    assert remove_comments('#[A] $x = 1; // c\n', 'php') == '#[A] $x = 1; \n'
+
+
 def test_output_dir_inside_source_is_not_harvested(tmp_path: Path):
     (tmp_path / 'a.txt').write_text('a')
     harvest(str(tmp_path), HarvestOptions(tmp_path / 'output'))
