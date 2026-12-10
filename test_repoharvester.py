@@ -256,7 +256,17 @@ def test_env_files_are_skipped_outside_git(tmp_path: Path):
 
 
 def test_repo_starting_with_dash_is_not_a_git_option(tmp_path: Path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
+    seen = []
+    real_popen = subprocess.Popen
+
+    def spy(cmd, *a, **kw):
+        seen.append(cmd)
+        return real_popen(cmd, *a, **kw)
+
+    monkeypatch.setattr(subprocess, 'Popen', spy)
+    repo = f'--upload-pack=touch {tmp_path}/pwned'
     with pytest.raises(CloneError):
-        harvest(f'--upload-pack=touch {tmp_path}/pwned', HarvestOptions(tmp_path / 'out'))
+        harvest(repo, HarvestOptions(tmp_path / 'out'))
+    clone = next(c for c in seen if c[:2] == ['git', 'clone'])
+    assert clone.index('--') < clone.index(repo)
     assert not (tmp_path / 'pwned').exists()
