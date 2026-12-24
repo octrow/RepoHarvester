@@ -63,6 +63,8 @@ repoharvester <repo-url-or-folder> [options]
 | `-r`, `--remove` | Remove comments from code files |
 | `--no-skip GROUP[,GROUP]` | Include groups that are skipped by default (repeatable) |
 | `--max-size KB` | Skip files larger than this (default 1000). Files over 500 KB are logged |
+| `--max-total-mb N` | Stop with an error, writing nothing, if the output would be larger than N MB (default: no limit) |
+| `--timeout SECONDS` | Deadline for each git command, `clone` and `ls-files` (default 600) |
 | `--exclude DIR[,DIR]` | Folder names to exclude, along with their contents (repeatable) |
 | `--include GLOB[,GLOB]` | Only harvest files matching these globs, e.g. `*.py,*.md` (repeatable) |
 | `--exclude-glob GLOB[,GLOB]` | Skip files matching these globs, e.g. `tests/*` (repeatable) |

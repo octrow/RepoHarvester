@@ -14,8 +14,8 @@ MEDIUM:
 - [ ] #8 `_remove_python_comments` сдвигает строки из-за `splitlines()` (`\x0c` и т.п.): код уезжает в комментарий ([план #8](docs/plans/2026-11-05-logic-map-fixes.md))
 - [ ] #9 `_drop_git_ignored` молча теряет файлы вложенного репо/сабмодуля (вопрос владельцу; минимум лог) ([план #9](docs/plans/2026-11-05-logic-map-fixes.md))
 - [x] ✅ 2026-11-05 Вывод пишется через temp-файл + `os.replace` (`_write_atomic`), тест `test_interrupted_write_keeps_previous_output`; не закоммичено
-- [ ] Частично ✅ 2026-11-05: `git clone` получил общий дедлайн `CLONE_TIMEOUT_S`=600 с (`CloneError`, тест `test_clone_times_out`; не закоммичено); осталось: `git ls-files` без таймаута, флаг `--timeout`. Было: нет таймаута на `git clone` и `git ls-files`: недоступный remote вешает CLI (`repoharvester.py:264-271`, `:216`, [Risks](docs/system-design.md#risks))
-- [ ] Нет лимита на общий размер, в RAM ~3 копии текста (`repoharvester.py:174`, `:211`, `:316`, [Risks](docs/system-design.md#risks))
+- [x] ✅ 2026-12-25 Таймаут на `git clone` и `git ls-files` (`--timeout`, по умолчанию 600 с; таймаут `ls-files` останавливает сбор, а не отключает git-ignore) ([Risks](docs/system-design.md#risks))
+- [x] ✅ 2026-12-25 Лимит на общий размер: `--max-total-mb` (по умолчанию без лимита) ([Risks](docs/system-design.md#risks))
 
 LOW (детали в [плане](docs/plans/2026-11-05-logic-map-fixes.md)):
 - [ ] #2 нет `git` → traceback вместо `CloneError`
@@ -34,8 +34,8 @@ LOW (детали в [плане](docs/plans/2026-11-05-logic-map-fixes.md)):
 
 - [ ] Порядок работ: #1 и #8 с тестами, затем #9, затем #2/#6/#11/#12 (процесс клона), затем #3/#4/#5/#10/#13 ([план, Order of work](docs/plans/2026-11-05-logic-map-fixes.md))
 - [ ] Закрыть каждую находку ✅ или решением "оставить" с причиной; Known gaps в карте перечисляет все открытые HIGH и MEDIUM ([Done when](docs/plans/2026-11-05-logic-map-fixes.md))
-- [ ] Флаг `--timeout` и `timeout=` в `subprocess.run` ([Risks](docs/system-design.md#risks))
-- [ ] Флаг `--max-total-mb`: остановка с понятной ошибкой до render ([Risks](docs/system-design.md#risks))
+- [x] ✅ 2026-12-25 Флаг `--timeout` и таймаут `git ls-files` (убивается вся группа процессов) ([Risks](docs/system-design.md#risks))
+- [x] ✅ 2026-12-25 Флаг `--max-total-mb`: остановка с понятной ошибкой до render ([Risks](docs/system-design.md#risks))
 - [x] ✅ 2026-11-05 Атомарная запись: temp-файл рядом + `os.replace`; не закоммичено
 
 ## Идеи

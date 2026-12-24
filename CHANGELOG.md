@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `--max-total-mb N`: stop with an error, writing nothing, when the output would be larger than N MB.
+- `--timeout SECONDS`: deadline for each git command (default 600).
+
+### Fixed
+- `git ls-files` has a deadline; on timeout the harvest stops instead of including git-ignored files.
+
 ## [0.3.2] - 2026-11-05
 
 ### Fixed

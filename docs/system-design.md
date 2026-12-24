@@ -92,8 +92,8 @@ x10 (10x repo size, or 10x runs): runs are independent and serial, so runs/day c
 
 | Failure | Behaviour today | Verdict |
 |---|---|---|
-| Clone hangs (slow or dead remote) | `communicate(timeout=0.2)` loop with a 600 s deadline (`CLONE_TIMEOUT_S`), fixed 2026-11-05 | clone fails with `CloneError` after 600 s; `git ls-files` still has no timeout |
-| `git ls-files` hangs | `subprocess.run` without timeout (`:216`) | hangs on e.g. a dead network filesystem root |
+| Clone hangs (slow or dead remote) | `communicate(timeout=0.2)` loop with a 600 s deadline (`CLONE_TIMEOUT_S`), fixed 2026-11-05 | clone fails with `CloneError` after 600 s (`--timeout`) |
+| `git ls-files` hangs | `Popen` with a deadline, the whole process group is killed (600 s, `--timeout`), added 2026-12-25 | `HarvestError`, exit 1; ignored files are never included as a fallback |
 | Huge repo | whole text in RAM, no total cap, only per-file cap | OOM possible at multi-GB source |
 | Process killed mid-write | fixed 2026-11-05: temp file + `os.replace` (`_write_atomic`) | previous good file survives a failed write |
 | File vanishes in walk | `stat` raises `OSError`, run stops (`:163`; logic-map step 4) | acceptable for a snapshot tool, re-run |
@@ -122,8 +122,8 @@ Next rung and trigger: not a ladder rung. Add a total-size cap plus a streaming 
 ## Risks
 
 - Fixed 2026-11-05 (`_write_atomic`). Was MEDIUM, `repoharvester.py:297-299`: output written in place with `write_text`; a kill or full disk mid-write destroys the previous good file. Write to a temp file in the same folder, then `os.replace`.
-- Partly fixed 2026-11-05: `git clone` has a 600 s deadline (`CLONE_TIMEOUT_S`); `git ls-files` and the `--timeout` flag remain. Was MEDIUM, `repoharvester.py:264-271`, `:216`: no overall timeout on `git clone` or `git ls-files`; an unreachable remote hangs the CLI indefinitely. Add a `--timeout` and pass `timeout=` to `subprocess.run`.
-- MEDIUM, `repoharvester.py:174`, `:211`, `:316`: no total size cap and about 3 copies of the text in RAM; per-file cap (1000 KB) bounds a file, not a repo. Add `--max-total-mb` that stops with a clear error before render.
+- Fixed 2026-12-25: `git clone` and `git ls-files` have a deadline (`--timeout`, default 600 s). Was MEDIUM: an unreachable remote hangs the CLI indefinitely.
+- Fixed 2026-12-25: `--max-total-mb` stops with a clear error before the text piles up in RAM; no limit by default. Was MEDIUM: no total size cap, about 3 copies of the text in RAM.
 - LOW, `repoharvester.py:216-222`: `ls-files` output is read fully into a `set`; negligible below 100k files. Only matters for monorepos.
 - LOW, `repoharvester.py:193`: `len/4` estimate is a hint, not a budget; do not use it to gate LLM calls.
 - Referenced from logic-map because they affect failure behaviour at scale: #12 (detached git after Ctrl+C or window close), #3 (output name collision overwrites), #1 (secrets such as `.env` harvested in non-git folders; a safety, not a scale, problem), #6 (`repo` starting with `-` parsed as a git option; matters if the URL ever comes from untrusted input).

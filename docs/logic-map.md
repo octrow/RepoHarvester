@@ -55,7 +55,7 @@ Both entry points call `harvest_text` (through `harvest` for GUI and file mode).
 
 | Entry | Skip groups | Output | Notes |
 |---|---|---|---|
-| CLI `repoharvester` (`main`) | all skipped; `--no-skip` unskips | `-o -` → stdout, no files; else `harvest` → `output/` | log INFO to stderr (+ `--log` file); only `CloneError` is caught (exit 1); `--max-size` default 1000 KB |
+| CLI `repoharvester` (`main`) | all skipped; `--no-skip` unskips | `-o -` → stdout, no files; else `harvest` → `output/` | log INFO to stderr (+ `--log` file); only `HarvestError` (incl. `CloneError`) is caught (exit 1); `--max-size` default 1000 KB |
 | GUI `repoharvester-gui` (`App`) | all skipped; ticked boxes unskip | always `harvest` (a "Save to" of `-` is a folder named `-`) | runs in a worker thread; cancel works only during the clone; form saved to `$XDG_CONFIG_HOME/repoharvester/gui.json` (default `~/.config`) on every Harvest click that passes validation |
 
 CLI flags `--include`, `--exclude-glob`, `--exclude` are repeatable and comma-split. `--include` cannot bring back a skipped group.
@@ -74,6 +74,7 @@ Branches:
 - GUI "Save to" empty → `output`;
 - `skip_groups` = all groups minus the unskipped ones.
 `--max-size` is not range-checked: 0 keeps only empty files, a negative value drops every file (each with a WARNING).
+`--timeout` and `--max-total-mb` must be finite and positive, else `parser.error`, exit 2. The GUI has neither: 600 s deadline, no total limit.
 Fails: invalid CLI group stops before logging is set up; invalid GUI form stops before saving settings.
 Module: `repoharvester`, `repoharvester_gui`
 
@@ -92,9 +93,9 @@ Module: `repoharvester`
 Decides: whether the clone finished, failed or was cancelled.
 In: URL, temp dir, optional `threading.Event`. Out: files in the temp dir.
 Branches:
-- runs `git clone --depth 1 --quiet <repo> <tmp>` in its own session (no controlling terminal, so git cannot prompt for a password or host key, #11), polled every 0.2 s with an overall deadline of `CLONE_TIMEOUT_S` (600 s); no submodules;
+- runs `git clone --depth 1 --quiet -- <repo> <tmp>` in its own session (no controlling terminal, so git cannot prompt for a password or host key, #11), polled every 0.2 s with an overall deadline of `timeout_s` (`--timeout`; default `CLONE_TIMEOUT_S`, 600 s); no submodules;
 - cancel event set while running → kill the process group (Windows: the process), raise `HarvestCancelled`;
-- deadline passed → kill the process group, `CloneError("git clone of <repo> timed out after 600 s")`;
+- deadline passed → kill the process group, `CloneError("git clone of <repo> timed out after <N> s")`;
 - non-zero exit → `CloneError("git clone of <repo> failed: <first stderr line | exit code N>")`.
 Local folder: step is skipped; the cancel event is never read.
 Fails: stops the run; `harvest` has written nothing yet, so an old output file stays. Missing `git` binary raises `FileNotFoundError` (not handled, #2). Ctrl+C in the CLI or closing the GUI does not reach git, which keeps running detached (#12).
@@ -120,11 +121,11 @@ In: collected files. Out: filtered list.
 Branches, in this order:
 - file resolves inside the current `output_dir` → dropped (keeps the previous output out of the next one). Only the current one: with `-o -` or another `-o`, an old `output/` inside the folder is harvested (#10);
 - `--include` globs given and none matches → dropped; any `--exclude-glob` matches → dropped. A glob is tested case-sensitively (`fnmatchcase`) against the relative path and the bare name, `*` crosses `/`;
-- `git -C root ls-files --cached --others --exclude-standard`: files not in that list (git-ignored) → dropped. Non-zero exit (not a git repo) → keep all.
+- `git -C root ls-files --cached --others --exclude-standard`: files not in that list (git-ignored) → dropped. Non-zero exit (not a git repo) → keep all. Runs under the same `timeout_s` deadline; on timeout git is killed and `HarvestError` stops the run (never "keep all", that would include secrets).
 Local folder inside a bigger git repo: the list covers only `root`.
 A nested git repo or submodule is listed by git as one `inner/` entry, so every file inside it is dropped silently (#9).
 Size warnings from step 4 are logged before this step, so ignored or glob-excluded files can still log a warning (#4).
-Fails: git exits non-zero → fail-open, keep everything; git missing → `FileNotFoundError` (#2).
+Fails: git exits non-zero → fail-open, keep everything; git times out → `HarvestError`; git missing → `FileNotFoundError` (#2).
 Module: `repoharvester`
 
 ### 6. Render
@@ -135,7 +136,8 @@ Branches:
 - `read_text(utf-8)` raises `UnicodeDecodeError` → the path goes to `skipped`, INFO log;
 - `strip_comments` and extension `py` → tokenizer removal; `TokenError`/`SyntaxError` → regex fallback. Token rows are applied to `str.splitlines` lines, which also split on `\x0c`, ` ` and similar: such a file keeps comments or gets code merged into a comment (#8);
 - `strip_comments` and another known extension → regex removal, string literals kept;
-- unknown extension → unchanged.
+- unknown extension → unchanged;
+- `max_total_mb` (`--max-total-mb`, default none) exceeded by the running sum of section bytes → `HarvestError` at once; later files are not read, nothing is written.
 Section format: `### <rel>\n<content>\n### end of file\n`.
 Fails: non-UTF-8 files are left out and listed; other `OSError` (permissions) stops the run.
 Module: `repoharvester`
@@ -145,6 +147,7 @@ Module: `repoharvester`
 Decides: the header and the size figure.
 In: sections. Out: one string.
 Token estimate = `round(len / 4)` per section, summed; shown as `1.2k` from 1000 up. The same sum goes to the log line.
+With `max_total_mb` the whole text (header and file list included, UTF-8 bytes, 1 MB = 1024*1024) is checked again → `HarvestError`.
 Layout: `## <name>`, `### Files: N, ~T tokens`, one `<rel>  ~tokens` line per file, blank line, sections in walk order.
 Module: `repoharvester`
 
@@ -176,6 +179,5 @@ Module: `repoharvester_gui`
 
 Details and fixes are in the plan (number in brackets).
 - Missing `git` binary crashes with a traceback in the CLI (#2).
-- A `repo` argument starting with `-` is parsed by `git clone` as an option (#6).
 - `-r` on a Python file with a form feed or ` ` can merge code into a comment (#8).
 - Files inside nested git repos and submodules of a local folder are dropped silently (#9).

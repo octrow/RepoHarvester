@@ -1,5 +1,6 @@
 import io
 import logging
+import os
 import subprocess
 import sys
 import threading
@@ -12,6 +13,7 @@ from repoharvester import (
     ALL_GROUPS,
     CloneError,
     HarvestCancelled,
+    HarvestError,
     HarvestOptions,
     collect_files,
     get_repo_name,
@@ -220,7 +222,6 @@ def test_clone_times_out(tmp_path: Path, monkeypatch):
 
 
 def test_interrupted_write_keeps_previous_output(tmp_path: Path, monkeypatch):
-    import os
     src = _sample_repo(tmp_path)
     out = tmp_path / 'out'
     out_file = harvest(str(src), HarvestOptions(out))
@@ -270,3 +271,121 @@ def test_repo_starting_with_dash_is_not_a_git_option(tmp_path: Path, monkeypatch
     clone = next(c for c in seen if c[:2] == ['git', 'clone'])
     assert clone.index('--') < clone.index(repo)
     assert not (tmp_path / 'pwned').exists()
+
+
+def _hanging_ls_files(tmp_path: Path, monkeypatch) -> Path:
+    """Put a fake `git` on PATH that hangs in a child, as with a stuck hook; returns the file with both pids."""
+    pid_file = tmp_path / 'git.pid'
+    fake = tmp_path / 'bin' / 'git'
+    fake.parent.mkdir()
+    fake.write_text(f'#!/bin/sh\nsleep 30 &\necho $$ $! > "{pid_file}"\nwait\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv('PATH', f'{fake.parent}{os.pathsep}{os.environ["PATH"]}')
+    return pid_file
+
+
+@pytest.mark.skipif(os.name != 'posix', reason='fake git is a shell script')
+def test_ls_files_timeout_stops_instead_of_keeping_ignored_files(tmp_path: Path, monkeypatch, capsys):
+    src = _sample_repo(tmp_path)
+    previous = tmp_path / 'out' / 'src_all_files.txt'
+    previous.parent.mkdir()
+    previous.write_text('good result')
+    pid_file = _hanging_ls_files(tmp_path, monkeypatch)
+    started = time.monotonic()
+    with pytest.raises(SystemExit) as exit_info:
+        main(['--timeout', '0.5', str(src), '-o', str(tmp_path / 'out')])
+    assert exit_info.value.code == 1
+    assert 'git ls-files' in capsys.readouterr().err
+    assert time.monotonic() - started < 5
+    assert previous.read_text() == 'good result'
+    for pid in map(int, pid_file.read_text().split()):
+        _wait_gone(pid)
+
+
+def _wait_gone(pid: int) -> None:
+    for _ in range(50):  # init reaps an orphan a moment after the kill
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.05)
+    pytest.fail(f'process {pid} is still running')
+
+
+@pytest.mark.skipif(sys.platform != 'linux', reason='needs a file system that takes non-UTF-8 names')
+@pytest.mark.parametrize('limit', [None, 1])
+def test_non_utf8_file_name_does_not_break_the_size_count(tmp_path: Path, limit):
+    (tmp_path / os.fsdecode(b'caf\xe9.txt')).write_text('text')
+    assert harvest_text(str(tmp_path), HarvestOptions(max_total_mb=limit)).file_count == 1
+
+
+def test_cli_timeout_overrides_the_clone_deadline(tmp_path: Path, monkeypatch, capsys):
+    monkeypatch.setenv('GIT_SSH_COMMAND', 'sleep 30; true')
+    started = time.monotonic()
+    with pytest.raises(SystemExit) as exit_info:
+        main(['--timeout', '0.5', 'git@example.invalid:x/y.git', '-o', str(tmp_path / 'out')])
+    assert exit_info.value.code == 1
+    assert 'timed out after 0.5 s' in capsys.readouterr().err
+    assert time.monotonic() - started < 5
+
+
+def test_huge_timeout_does_not_overflow(tmp_path: Path):
+    src = _sample_repo(tmp_path)
+    assert harvest_text(str(src), HarvestOptions(timeout_s=1e300)).file_count == 5
+
+
+@pytest.mark.parametrize('flag', ['--timeout', '--max-total-mb'])
+@pytest.mark.parametrize('value', ['0', '-1', 'abc', 'nan', 'inf'])
+def test_cli_rejects_bad_limits(tmp_path: Path, capsys, flag, value):
+    with pytest.raises(SystemExit) as exit_info:
+        main([f'{flag}={value}', str(tmp_path), '-o', str(tmp_path / 'out')])
+    assert exit_info.value.code == 2
+    assert flag in capsys.readouterr().err
+    assert not (tmp_path / 'out').exists()
+
+
+def _mb(size: int) -> str:
+    return str(size / (1024 * 1024))
+
+
+def test_max_total_mb_is_the_exact_output_size(tmp_path: Path, capsys):
+    src = _sample_repo(tmp_path)
+    out = tmp_path / 'out'
+    size = len(harvest_text(str(src)).text.encode())
+    main(['--max-total-mb', _mb(size), str(src), '-o', str(out)])
+    good = (out / 'src_all_files.txt').read_text()
+    (out / 'skipped_files.txt').write_text('old')
+    capsys.readouterr()
+    for target in (str(out), '-'):
+        with pytest.raises(SystemExit) as exit_info:
+            main(['--max-total-mb', _mb(size - 1), str(src), '-o', target])
+        assert exit_info.value.code == 1
+        captured = capsys.readouterr()
+        assert '--max-total-mb' in captured.err
+        assert captured.out == ''
+    assert (out / 'src_all_files.txt').read_text() == good
+    assert (out / 'skipped_files.txt').read_text() == 'old'
+
+
+def test_max_total_mb_counts_only_what_goes_into_the_output(tmp_path: Path):
+    src = tmp_path / 'src'
+    src.mkdir()
+    (src / 'keep.py').write_text('x = 1  # ' + 'c' * 5000 + '\n')
+    (src / 'excluded.txt').write_text('e' * 5000)
+    (src / 'binary.txt').write_bytes(b'\xff' * 5000)
+    (src / 'ignored.txt').write_text('i' * 5000)
+    (src / '.gitignore').write_text('ignored.txt\n')
+    subprocess.run(['git', 'init', '-q', str(src)], check=True)
+    options = HarvestOptions(strip_comments=True, include_globs=('*.py', '*.txt'),
+                             exclude_globs=('excluded.txt',), max_total_mb=float(_mb(1000)))
+    assert harvest_text(str(src), options).file_count == 1
+
+
+def test_max_total_mb_stops_reading_files_once_exceeded(tmp_path: Path, monkeypatch):
+    src = _sample_repo(tmp_path)
+    read = []
+    real_read_text = Path.read_text
+    monkeypatch.setattr(Path, 'read_text', lambda self, **kw: read.append(self.name) or real_read_text(self, **kw))
+    with pytest.raises(HarvestError):
+        harvest_text(str(src), HarvestOptions(max_total_mb=float(_mb(1))))
+    assert read == ['README.md']
