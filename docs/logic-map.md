@@ -107,7 +107,7 @@ Decides: which files survive the static rules.
 In: `root`, options. Out: sorted `list[Path]`.
 Branches (per directory, sorted):
 - directory name in `.git`, `.github`, `--exclude` names or an active folder group (`venv`, `.venv`, `env`, `node_modules`, caches) → not entered, at any depth;
-- file name in an active filename group (lock files, `.DS_Store`, `.env`, `.envrc`; `.env.*` except templates; secrets names in any case), lowercased extension in an active extension group, or a symlink → dropped;
+- file name in an active filename group (lock files, `.DS_Store`, `.env`, `.envrc`, `.npmrc`, `.netrc`, `.pypirc`, `.pgpass`, `.git-credentials`, private SSH keys like `id_rsa`; `.env.*` except templates; secrets names in any case), lowercased extension in an active extension group, or a symlink → dropped;
 - size over `max_size_kb` → dropped with a WARNING; over 500 KB → INFO "Large file".
 Extension is `Path.suffix`, so dotfiles have an empty extension; they are matched by name instead (#1).
 `Path.walk` does not follow links and lists a symlinked folder as a file, so it is dropped as a symlink. File-name groups match case-sensitively, except `secrets`, which ignores case.

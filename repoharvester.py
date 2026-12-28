@@ -52,7 +52,9 @@ FILENAME_GROUPS = {
     'package_locks': {'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'Gemfile.lock',
                       'poetry.lock', 'uv.lock', 'Cargo.lock', 'composer.lock'},
     'system': {'.DS_Store'},
-    'secrets': {'.env', '.envrc', '.envrc.local'},  # also .env.* except templates, any case, see collect_files
+    # any case; also .env.* except templates, see collect_files
+    'secrets': {'.env', '.envrc', '.envrc.local', '.npmrc', '.netrc', '_netrc', '.pypirc', '.pgpass',
+                '.git-credentials', 'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'id_ecdsa_sk', 'id_ed25519_sk'},
 }
 # Matched against directory names; contents are never walked.
 FOLDER_GROUPS = {

@@ -256,6 +256,19 @@ def test_env_files_are_skipped_outside_git(tmp_path: Path):
         p.name for p in collect_files(src, opted_out)}
 
 
+def test_credential_files_without_extension_are_skipped(tmp_path: Path):
+    secret = {'.npmrc', '.netrc', '_netrc', '.pypirc', '.pgpass', '.git-credentials',
+              'id_rsa', 'id_dsa', 'id_ecdsa', 'id_ed25519', 'id_ecdsa_sk', 'id_ed25519_sk'}
+    for name in secret | {'id_rsa.pub', 'id_rsa.py', 'npmrc.md'}:
+        (tmp_path / name).write_text('fake\n')
+    (tmp_path / 'upper').mkdir()
+    (tmp_path / 'upper' / 'ID_RSA').write_text('fake\n')
+
+    assert {p.name for p in collect_files(tmp_path)} == {'id_rsa.pub', 'id_rsa.py', 'npmrc.md'}
+    opted_out = HarvestOptions(skip_groups=frozenset(ALL_GROUPS) - {'secrets'})
+    assert secret | {'ID_RSA'} <= {p.name for p in collect_files(tmp_path, opted_out)}
+
+
 def test_repo_starting_with_dash_is_not_a_git_option(tmp_path: Path, monkeypatch):
     seen = []
     real_popen = subprocess.Popen

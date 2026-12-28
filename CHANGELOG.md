@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - `git ls-files` has a deadline; on timeout the harvest stops instead of including git-ignored files.
+- Credential files without an extension (`.npmrc`, `.netrc`, `.pypirc`, `.pgpass`, `.git-credentials`, `id_rsa` and other private SSH keys) are skipped by the `secrets` group.
 
 ## [0.3.2] - 2026-11-05
 
