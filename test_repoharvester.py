@@ -332,6 +332,23 @@ def test_non_utf8_file_name_does_not_break_the_size_count(tmp_path: Path, limit)
     assert harvest_text(str(tmp_path), HarvestOptions(max_total_mb=limit)).file_count == 1
 
 
+@pytest.mark.skipif(sys.platform != 'linux', reason='needs a file system that takes non-UTF-8 names')
+@pytest.mark.parametrize('target', ['dir', '-'])
+def test_non_utf8_file_name_is_escaped_in_the_output(tmp_path: Path, capsys, target):
+    src = tmp_path / 'src'
+    src.mkdir()
+    (src / os.fsdecode(b'\xff.txt')).write_text('text')
+    (src / os.fsdecode(b'\xfe.txt')).write_bytes(b'\xff\xfe')
+    out_dir = tmp_path / 'out'
+    main([str(src), '-o', str(out_dir) if target == 'dir' else target])
+    if target == 'dir':
+        written = (out_dir / 'src_all_files.txt').read_text(encoding='utf-8')
+        assert (out_dir / 'skipped_files.txt').read_text(encoding='utf-8') == '\\xfe.txt\n'
+    else:
+        written = capsys.readouterr().out
+    assert '### \\xff.txt\ntext\n' in written
+
+
 def test_cli_timeout_overrides_the_clone_deadline(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.setenv('GIT_SSH_COMMAND', 'sleep 30; true')
     started = time.monotonic()
