@@ -113,7 +113,11 @@ def remove_comments(content: str, extension: str) -> str:
     pattern = _COMPILED.get(extension.lower())
     if not pattern:
         return content
-    return pattern.sub(lambda m: m.group(1) or '', content)
+    head = ''
+    if content.startswith('#!'):  # keep a '#!' interpreter line, as _remove_python_comments does
+        head, nl, content = content.partition('\n')
+        head += nl
+    return head + pattern.sub(lambda m: m.group(1) or '', content)
 
 
 def get_repo_name(repo: str) -> str:
