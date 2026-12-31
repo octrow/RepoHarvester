@@ -123,6 +123,14 @@ def test_python_comments_use_tokenizer():
     assert remove_comments('x = (  # broken python\n', 'py') == 'x = (  \n'
 
 
+def test_shebang_is_kept_for_hash_languages():
+    assert remove_comments('#!/bin/bash\necho hi # c\n', 'sh') == '#!/bin/bash\necho hi \n'
+    assert remove_comments('#!/usr/bin/env ruby\nx = 1 # c\n', 'rb') == '#!/usr/bin/env ruby\nx = 1 \n'
+    assert remove_comments('#!/usr/bin/perl\n$x = 1; # c\n', 'pl') == '#!/usr/bin/perl\n$x = 1; \n'
+    assert remove_comments('echo a\n#! no\n', 'sh') == 'echo a\n\n'
+    assert remove_comments('#!/usr/bin/env python\nx = (  # c\n', 'py') == '#!/usr/bin/env python\nx = (  \n'
+
+
 def test_cancel_stops_a_hanging_clone(tmp_path: Path, monkeypatch):
     monkeypatch.setenv('GIT_SSH_COMMAND', 'sleep 30; true')
     cancel = threading.Event()
