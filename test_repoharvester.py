@@ -72,6 +72,14 @@ def test_php_attribute_is_kept():
     assert remove_comments('#[A] $x = 1; // c\n', 'php') == '#[A] $x = 1; \n'
 
 
+def test_rust_lifetime_and_char_are_not_strings():
+    assert remove_comments("let s: &'static str = x; // it's\n", 'rs') == "let s: &'static str = x; \n"
+    assert remove_comments("fn f<'a>(x: &'a str) {} // don't\n", 'rs') == "fn f<'a>(x: &'a str) {} \n"
+    assert remove_comments("let c = '/'; // c\n", 'rs') == "let c = '/'; \n"
+    assert remove_comments("let c = '\\''; // it's\n", 'rs') == "let c = '\\''; \n"
+    assert remove_comments('let u = "http://a"; /* c */ // d\n', 'rs') == 'let u = "http://a";  \n'
+
+
 def test_output_dir_inside_source_is_not_harvested(tmp_path: Path):
     (tmp_path / 'a.txt').write_text('a')
     harvest(str(tmp_path), HarvestOptions(tmp_path / 'output'))

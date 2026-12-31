@@ -71,6 +71,9 @@ ALL_GROUPS = sorted(EXTENSION_GROUPS.keys() | FILENAME_GROUPS.keys() | FOLDER_GR
 # Matching strings first keeps "http://x" or "#fff" inside strings intact.
 _STR = r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\''
 _C = rf'({_STR}|`(?:\\.|[^`\\])*`)|(//.*|/\*[\s\S]*?\*/)'
+# Rust: a single quote opens a char or a lifetime, so it is a literal only if it closes after one char or escape.
+_RS_CHAR = r"'(?:\\.|[^'\\\n])'"
+_RS = rf'("(?:\\.|[^"\\\n])*"|{_RS_CHAR})|(//.*|/\*[\s\S]*?\*/)'
 _HASH_COMMENT = r'(?<!\S)#.*'  # '#' only at line start or after whitespace: keeps ${#a}, url#frag
 _HASH = rf'({_STR})|({_HASH_COMMENT})'
 _PY = rf'("""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|{_STR})|({_HASH_COMMENT})'
@@ -80,7 +83,8 @@ _CSS = rf'({_STR})|(/\*[\s\S]*?\*/)'
 _XML = r'()(<!--[\s\S]*?-->)'
 COMMENT_PATTERNS = {
     **dict.fromkeys(['js', 'jsx', 'ts', 'tsx', 'java', 'c', 'h', 'cpp', 'hpp', 'cs',
-                     'go', 'swift', 'kt', 'rs'], _C),
+                     'go', 'swift', 'kt'], _C),
+    'rs': _RS,
     **dict.fromkeys(['css', 'scss'], _CSS),
     'php': rf'({_STR})|(//.*|/\*[\s\S]*?\*/|#(?!\[).*)',  # '#[' is a PHP 8 attribute
     'py': _PY,
