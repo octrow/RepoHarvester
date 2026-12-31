@@ -254,7 +254,7 @@ def _assemble(name: str, sections: dict[str, str]) -> str:
 def _drop_git_ignored(root: Path, files: list[Path], timeout_s: float) -> list[Path]:
     """Keep files git would show (tracked + untracked-not-ignored); all files if root is not in a git repo."""
     cmd = ['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others', '--exclude-standard']
-    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+    with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           start_new_session=True) as proc:
         try:
             stdout, _ = proc.communicate(timeout=timeout_s)
@@ -267,7 +267,7 @@ def _drop_git_ignored(root: Path, files: list[Path], timeout_s: float) -> list[P
             raise
     if proc.returncode:
         return files
-    visible = set(filter(None, stdout.split('\0')))
+    visible = {os.fsdecode(p) for p in stdout.split(b'\0') if p}
     return [f for f in files if f.relative_to(root).as_posix() in visible]
 
 

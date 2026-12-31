@@ -349,6 +349,23 @@ def test_non_utf8_file_name_is_escaped_in_the_output(tmp_path: Path, capsys, tar
     assert '### \\xff.txt\ntext\n' in written
 
 
+@pytest.mark.skipif(sys.platform != 'linux', reason='needs a file system that takes non-UTF-8 names')
+def test_non_utf8_file_name_in_a_git_repo_is_harvested(tmp_path: Path):
+    src = tmp_path / 'src'
+    src.mkdir()
+    bad = os.fsdecode(b'bad\xff.txt')
+    (src / bad).write_text('text')
+    (src / os.fsdecode(b'secret\xfe.txt')).write_text('hidden')
+    (src / '.gitignore').write_text('secret*\n')
+    subprocess.run(['git', 'init', '-q', str(src)], check=True)
+    subprocess.run(['git', '-C', str(src), 'add', '.gitignore', bad], check=True)
+
+    text = harvest_text(str(src)).text
+
+    assert '### bad\\xff.txt\ntext\n' in text
+    assert 'hidden' not in text
+
+
 def test_cli_timeout_overrides_the_clone_deadline(tmp_path: Path, monkeypatch, capsys):
     monkeypatch.setenv('GIT_SSH_COMMAND', 'sleep 30; true')
     started = time.monotonic()
