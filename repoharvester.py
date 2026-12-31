@@ -197,11 +197,16 @@ def _section(rel: str, path: Path, options: HarvestOptions) -> str:
     return f'### {rel}\n{content}\n### end of file\n'
 
 
+def _display(rel: str) -> str:
+    """A path as valid UTF-8 text: bytes that are not UTF-8 are shown as \\xNN."""
+    return rel.encode('utf-8', 'surrogateescape').decode('utf-8', 'backslashreplace')
+
+
 def _render(files: list[Path], root: Path, options: HarvestOptions) -> tuple[dict[str, str], list[str]]:
     """Sections keyed by relative path, plus relative paths skipped as non-UTF-8."""
     sections, skipped, total = {}, [], 0
     for path in files:
-        rel = path.relative_to(root).as_posix()
+        rel = _display(path.relative_to(root).as_posix())
         try:
             section = _section(rel, path, options)
         except UnicodeDecodeError:
